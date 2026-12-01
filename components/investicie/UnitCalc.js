@@ -10,7 +10,7 @@ const FIELDS = [
   ['rate_pct', 'Úrok (% p. a.)', 'podľa zadania 4 %'],
   ['years', 'Splatnosť (roky)', ''],
   ['occupancy', 'Obsadenosť (%)', 'základný scenár'],
-  ['adr', 'Cena za noc (€)', 'prázdne = odhad z portfólia'],
+  ['adr', 'Cena za noc (€)', 'prázdne = východzie 79 až 91 € podľa veľkosti'],
   ['fixed_month', 'Náklady majiteľa (€/mes.)', 'prázdne = odhad zo základu a výmery'],
   ['legal_pct', 'Právne náklady kúpy (%)', 'kataster, advokát, úver'],
 ]
@@ -89,7 +89,7 @@ export default function UnitCalc({ unit }) {
       <details className="card"><summary style={{ cursor: 'pointer', fontWeight: 800 }}>Predpoklady a poznámky</summary>
         <ul className="iv-reasons">
           <li>Krátkodobý prenájom (Airbnb a podobné portály) so správou LIVE-IN: správa {PROJECTS.arteria.management_pct} % (zvýhodnená sadzba pre investorov projektu), DPH 5 %, softvér 50 €/mes., upratovanie na pobyt, 30-dňový mesiac (rovnaké pravidlá ako webová kalkulačka LIVE-IN).</li>
-          <li>Cena za noc vychádza z mediánu našich bytov v Bratislave podľa počtu izieb a polohy v historickom centre; tri scenáre sa líšia obsadenosťou ({sc.map((k) => `${calc.str[k].label.toLowerCase()} ${Math.round(calc.str[k].occupancy)} %`).join(', ')}). Ide o historické výsledky portfólia, nie o záruku pre túto jednotku.</li>
+          <li>Východzia cena za noc je okolo 79 € pri menších a okolo 91 € pri väčších bytoch, obsadenosť okolo 75 % (predpoklad LIVE-IN, nie záruka); tri scenáre sa líšia obsadenosťou a cenou ({sc.map((k) => `${calc.str[k].label.toLowerCase()} ${Math.round(calc.str[k].occupancy)} %`).join(', ')}). Ide o historické výsledky portfólia, nie o záruku pre túto jednotku.</li>
           <li>Náklady majiteľa a právne náklady kúpy sú odhad (viď vstupy hore); skutočné hodnoty potvrdí developer, banka a správca budovy.</li>
           <li>Výsledok je pred daňou z príjmu a bez prípadného vrátenia DPH. Hypotéka: 4 % p. a. je predpoklad zo zadania, nie ponuka banky.</li>
           {calc.warnings.map((w, i) => <li key={i} className="u">{w}</li>)}
