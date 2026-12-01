@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { unitProperty, unitFinancing, unitCalc, unitSummary, statusCounts, checkPriceList, perM2, DEFAULT_ASSUMPTIONS } from '../lib/arteria.js'
+import { unitProperty, unitFinancing, unitCalc, unitSummary, statusCounts, checkPriceList, perM2, DEFAULT_ASSUMPTIONS, PROJECTS } from '../lib/arteria.js'
 
 const mk = (o = {}) => ({ project: 'arteria', code: 'C2.1.1', rooms: 1, area_interior: 15.8, area_exterior: null, cellar: null, area_total: 15.8, list_price: 186200, presale_price: 175000, furnished: true, status: 'free', ...o })
 
@@ -48,4 +48,11 @@ test('kontrola cenníka zachytí zlú cenu, zaokrúhlenie a výmery', () => {
 test('€/m² a predvolené predpoklady', () => {
   assert.equal(perM2(mk()), Math.round(175000 / 15.8))
   assert.equal(DEFAULT_ASSUMPTIONS.rate_pct, 4)
+})
+
+test('správa pre investorov ARTERIA je 15 % (nie bežných 17 %)', () => {
+  const { calc } = unitCalc(mk())
+  const m = calc.str.base.month
+  assert.equal(PROJECTS.arteria.management_pct, 15)
+  assert.ok(Math.abs(m.management - m.income * 0.15) < 0.02, `správa ${m.management} vs ${m.income * 0.15}`)
 })

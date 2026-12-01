@@ -1,7 +1,7 @@
 'use client'
 import { useMemo, useState } from 'react'
 import { eur, eur2, pct1, num1 } from '@/lib/inv-fmt'
-import { unitCalc, DEFAULT_ASSUMPTIONS } from '@/lib/arteria'
+import { unitCalc, DEFAULT_ASSUMPTIONS, PROJECTS } from '@/lib/arteria'
 
 const SC = ['conservative', 'base', 'optimistic']
 const FIELDS = [
@@ -88,7 +88,7 @@ export default function UnitCalc({ unit }) {
 
       <details className="card"><summary style={{ cursor: 'pointer', fontWeight: 800 }}>Predpoklady a poznámky</summary>
         <ul className="iv-reasons">
-          <li>Krátkodobý prenájom (Airbnb a podobné portály) so správou LIVE-IN: správa 17 %, DPH 5 %, softvér 50 €/mes., upratovanie na pobyt, 30-dňový mesiac (rovnaké pravidlá ako webová kalkulačka LIVE-IN).</li>
+          <li>Krátkodobý prenájom (Airbnb a podobné portály) so správou LIVE-IN: správa {PROJECTS.arteria.management_pct} % (zvýhodnená sadzba pre investorov projektu), DPH 5 %, softvér 50 €/mes., upratovanie na pobyt, 30-dňový mesiac (rovnaké pravidlá ako webová kalkulačka LIVE-IN).</li>
           <li>Cena za noc vychádza z mediánu našich bytov v Bratislave podľa počtu izieb a polohy v historickom centre; tri scenáre sa líšia obsadenosťou ({sc.map((k) => `${calc.str[k].label.toLowerCase()} ${Math.round(calc.str[k].occupancy)} %`).join(', ')}). Ide o historické výsledky portfólia, nie o záruku pre túto jednotku.</li>
           <li>Náklady majiteľa a právne náklady kúpy sú odhad (viď vstupy hore); skutočné hodnoty potvrdí developer, banka a správca budovy.</li>
           <li>Výsledok je pred daňou z príjmu a bez prípadného vrátenia DPH. Hypotéka: 4 % p. a. je predpoklad zo zadania, nie ponuka banky.</li>
