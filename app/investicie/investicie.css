@@ -59,3 +59,34 @@
 
 .iv-offer{overflow-wrap:anywhere;min-width:0}.iv-offer .iv-scroll{max-width:100%}.iv-offer ul{padding-left:20px}
 @media(max-width:640px){.iv-actions .btn{flex:1 1 auto}.iv-offer{padding:12px}}
+
+/* ARTERIA Living: zoznam jednotiek, stav predaja a kalkulácia jednotky */
+.iv-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.iv-kpi{border-radius:18px;padding:12px 16px;background:linear-gradient(135deg,#ffffffcc,#ffffff66);border:1px solid #ffffffd9;box-shadow:inset 0 1px 0 #fff,0 10px 24px -18px #173e2c66}
+.iv-kpi b{display:block;font-size:24px;line-height:1.1;font-variant-numeric:tabular-nums;color:#173E2C}.iv-kpi span{font-size:12px;color:#66716A}
+.iv-kpi.big b{font-size:30px}.iv-kpi.good b{color:#1E6B45}.iv-kpi.bad b{color:#C23B3B}
+.iv-filters{align-items:flex-end}.iv-filters label{display:flex;flex-direction:column;gap:3px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:#66716A}
+.iv-filters select,.iv-filters input{font:inherit;font-size:14px;text-transform:none;letter-spacing:0;font-weight:600;padding:8px 10px;border-radius:12px;border:1px solid #173e2c33;background:#fff;color:#173E2C;min-width:130px}
+.iv-units td{vertical-align:middle}.iv-units tr.sold td{opacity:.55}.iv-units tr.sold .iv-price{text-decoration:line-through}.iv-units tr.rsv td:first-child{box-shadow:inset 3px 0 0 #6B3FA0}
+.iv-pos{color:#1E6B45;font-weight:800}.iv-neg{color:#C23B3B;font-weight:800}
+.iv-seg{display:inline-flex;border-radius:999px;border:1px solid #173e2c33;overflow:hidden;background:#fff}
+.iv-seg button{font:inherit;font-size:12px;font-weight:800;padding:6px 11px;border:0;background:transparent;color:#173E2C;cursor:pointer;border-right:1px solid #173e2c1f}
+.iv-seg button:last-child{border-right:0}.iv-seg button:hover:not(.on){background:#173e2c0f}.iv-seg button:disabled{opacity:.6;cursor:wait}
+.iv-seg button.on.free{background:#1E6B45;color:#fff}.iv-seg button.on.reserved{background:#6B3FA0;color:#fff}.iv-seg button.on.sold{background:#66716A;color:#fff}
+.iv-seg button:focus-visible{outline:3px solid #7A4FB0;outline-offset:-3px}
+.iv-calc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.iv-calc-grid label{display:flex;flex-direction:column;gap:3px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:#66716A}
+.iv-calc-grid input{font:inherit;font-size:15px;font-weight:700;padding:9px 11px;border-radius:12px;border:1px solid #173e2c33;background:#fff;color:#173E2C;text-transform:none;letter-spacing:0}
+.iv-calc-grid small{font-weight:600;text-transform:none;letter-spacing:0;color:#66716A}
+.iv-tag{margin-left:6px;font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:999px;background:#FBF0D3;color:#8A5A00}
+.iv-print-only{display:none}
+@media print{
+  .iv-nav,.iv-seg,.iv-noprint,.li-masthead,.li-trail,.tabbar,.li-skip,.gw-root,[class*="gw-"],.iv-head .iv-actions{display:none!important}
+  .iv-print-only{display:block}.card{box-shadow:none!important;border:1px solid #ccc!important;break-inside:avoid;background:#fff!important}
+  body{background:#fff!important}.iv-kpi{box-shadow:none;border:1px solid #ccc;background:#fff}
+}
+.iv-price-big{font-size:34px;font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums;color:#173E2C}
+
+.iv-kpi.big b{font-size:clamp(22px,2.4vw,28px);white-space:nowrap}
+.iv-filters input[type=text]{height:auto}
+@media (max-width:600px){.iv-filters label{flex:1 1 140px}.iv-filters select,.iv-filters input{min-width:0;width:100%}.iv-kpi.big b{font-size:24px}}
