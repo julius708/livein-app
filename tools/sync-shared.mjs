@@ -39,6 +39,8 @@ const read = (p) => readFileSync(p, 'utf8')
 const TARGETS = [
   { name: 'cs', dir: resolve(ROOT, '../livein-cs'), files: [['lib/guru-widget-core.js', 'lib/guru-widget-core.js'], ['components/GuruWidget.js', 'components/GuruWidget.js'], ['app/guru/guru-widget.css', 'app/guru-widget.css']], menu: 'app/AppsMenu.js' },
   { name: 'zaradenie', dir: resolve(ROOT, '../livein-zaradenie'), files: [['lib/guru-widget-core.js', 'lib/guru-widget-core.js'], ['components/GuruWidget.js', 'components/GuruWidget.js'], ['app/guru/guru-widget.css', 'app/guru-widget.css']], menu: 'components/AppsMenu.js' },
+  // verejná stránka s kalkuláciou pre investorov na webe: rovnaký výpočet ako v appke
+  { name: 'web', dir: resolve(ROOT, '../livein-web'), files: [['lib/inv-calc.js', 'lib/inv-calc.js'], ['lib/inv-benchmarks.js', 'lib/inv-benchmarks.js'], ['lib/arteria.js', 'lib/arteria.js']], menu: null },
   { name: 'ring', dir: resolve(ROOT, '../livein-ring'), files: [['lib/guru-widget-core.js', 'lib/guru-widget-core.js'], ['components/GuruWidget.js', 'components/GuruWidget.js'], ['app/guru/guru-widget.css', 'app/guru-widget.css']], menu: 'components/AppsMenu.js' },
 ]
 
@@ -51,7 +53,7 @@ export async function planSync({ write = false } = {}) {
   for (const t of TARGETS) {
     if (!existsSync(t.dir)) { out.push({ target: t.name, file: '(repozitár chýba)', status: 'missing' }); continue }
     const jobs = t.files.map(([src, dst]) => [dst, read(resolve(ROOT, src))])
-    jobs.push([t.menu, appsMenuSource(hubMenu, apps)])
+    if (t.menu) jobs.push([t.menu, appsMenuSource(hubMenu, apps)])
     for (const [dst, want] of jobs) {
       const p = resolve(t.dir, dst)
       const have = existsSync(p) ? read(p) : null
