@@ -4,6 +4,7 @@ import Shell from '@/components/Shell'
 import NoAccess from '@/components/NoAccess'
 import IvNav from '@/components/investicie/Nav'
 import ArteriaList from '@/components/investicie/ArteriaList'
+import ShareLinks from '@/components/investicie/ShareLinks'
 import { canInv } from '@/lib/inv-core'
 import { PROJECTS, unitSummary } from '@/lib/arteria'
 import '../investicie.css'
@@ -18,6 +19,7 @@ export default async function ArteriaPage() {
   if (!canInv(me)) redirect('/investicie')
   const P = PROJECTS.arteria
   const { data, error } = await s.from('inv_units').select('*').eq('project', 'arteria').order('building').order('floor_no').order('code')
+  const { data: links } = await s.from('inv_share_links').select('token,label,active,views,last_view_at,created_at').eq('project', 'arteria').order('created_at', { ascending: false })
   const units = (data || []).map((u) => ({ ...u, price: Number(u.presale_price), area: Number(u.area_interior), sum: unitSummary(u) }))
   return (
     <Shell me={me} user={user} isAdmin={isAdmin} active="investicie" guruApp="crm" hideFooter>
@@ -26,6 +28,7 @@ export default async function ArteriaPage() {
         <IvNav active="arteria" isAdmin={isAdmin} />
         {error && <p className="iv-msg warn">Jednotky sa nepodarilo načítať: {error.message}</p>}
         <ArteriaList units={units} />
+        <ShareLinks project="arteria" links={links || []} />
         <p className="iv-hint">{P.prices_note} Kalkulácia je odhad pri predpokladoch uvedených v detaile jednotky, nie záruka výnosu. Interný podklad: cenník Friends &amp; Family nepatrí na ďalšie zdieľanie.</p>
       </div>
     </Shell>

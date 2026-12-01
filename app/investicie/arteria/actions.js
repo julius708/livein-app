@@ -40,3 +40,20 @@ export async function saveUnitAction(proj, code, form = {}) {
   if (r.ok) refresh(code)
   return r.ok ? { ok: true } : { ok: false, error: r.status === 'not_found' ? 'Jednotka sa nenašla.' : r.error || 'Nepodarilo sa uložiť.' }
 }
+
+/** Nový odkaz na verejnú stránku s kalkuláciou (pre developera a investorov). */
+export async function createShareLinkAction(proj, label) {
+  const v = await viewer(); if (v.error) return { ok: false, error: v.error }
+  const r = await rpc(v.s, 'inv_share_link_create', { p_project: project(proj), p_label: String(label || '').slice(0, 80) })
+  if (r.ok) refresh()
+  return r.ok ? { ok: true } : { ok: false, error: r.error || 'Nepodarilo sa vytvoriť odkaz.' }
+}
+
+/** Vypnutie alebo zapnutie odkazu (vypnutý odkaz ukáže stránku „nenašlo sa“). */
+export async function toggleShareLinkAction(token, active) {
+  const v = await viewer(); if (v.error) return { ok: false, error: v.error }
+  if (!/^[a-f0-9]{24,64}$/.test(String(token || ''))) return { ok: false, error: 'Neplatný odkaz.' }
+  const r = await rpc(v.s, 'inv_share_link_set_active', { p_token: token, p_active: !!active })
+  if (r.ok) refresh()
+  return r.ok ? { ok: true } : { ok: false, error: r.error || 'Nepodarilo sa uložiť.' }
+}
