@@ -15,7 +15,7 @@ const plural = (n, a, b, c) => `${n} ${n === 1 ? a : n < 5 ? b : c}`
 
 /**
  * Tabuľa kľúčov (kiosk aj appka): dlaždice podľa pozície na stene, modré = dnes zobrať (tašky Práčovne), červené = vonku.
- * Meno sa potvrdzuje v okne pri každom zobratí a vrátení (nič sa nepredvyberá, nič sa nepamätá). Pozície kľúčov sa ukážu až po potvrdení a zápise. Výber ťuknutím na dlaždice s lištou Zobrať/Vrátiť,
+ * Meno sa potvrdzuje v okne pri každom zobratí a vrátení (nič sa nepredvyberá, nič sa nepamätá). Pozície kľúčov sú na tabuli stále viditeľné a po zápise sa zopakujú v paneli s výsledkom. Výber ťuknutím na dlaždice s lištou Zobrať/Vrátiť,
  * zbalený zoznam podľa tašiek. Hlásenia sa ukazujú priamo v lište, nie hore nad tabuľou.
  */
 export default function KeysBoard({ units = [], rows = [], persons = [], days = [], today, overdue = [], overdueHours = 24, kiosk = false }) {
@@ -100,14 +100,14 @@ export default function KeysBoard({ units = [], rows = [], persons = [], days = 
   const returnPicked = () => ask('return', { summary: `Vybrané kľúče (${canReturn.length})`, items: canReturn.map((u) => ({ listing_id: u.listing_id, sets: 1 })), names: canReturn.map((u) => shortName(u.listing_name)) })
 
   const Tile = ({ n, u }) => {
-    if (!u) return <div className="kl-hook s-empty" aria-label="Voľná pozícia"><span className="n">•</span></div>
+    if (!u) return <div className="kl-hook s-empty" aria-label={`Pozícia ${n}, voľná`}><span className="n">{n}</span></div>
     const st = tileState(u), td = todayIds.has(u.listing_id), pk = picked.includes(u.listing_id)
     const who = (u.holders || []).map((h) => h.name.split(' ')[0]).join(', ')
     return (
       <button type="button" className={`kl-hook s-${st}${td ? ' s-today' : ''}${pk ? ' picked' : ''}`} onClick={() => toggle(u)} aria-pressed={pk}
-        aria-label={`${u.listing_name}, ${td ? 'dnes zobrať' : STATE_LABEL[st]}${who ? ', má ' + who : ''}`}
+        aria-label={`${n != null ? 'Pozícia ' + n + ', ' : ''}${u.listing_name}, ${td ? 'dnes zobrať' : STATE_LABEL[st]}${who ? ', má ' + who : ''}`}
         title={`${u.listing_name}${u.note ? ' · ' + u.note : ''}\n${td ? 'dnes zobrať' : STATE_LABEL[st]}${(u.holders || []).length ? '\n' + u.holders.map((h) => `${h.name} (${h.sets}) ${fmtT(h.at)}`).join('\n') : ''}`}>
-        <span className="n">•{u.sets > 1 && <i className="c">{u.sets - (u.out_sets || 0)}/{u.sets}</i>}</span>
+        <span className="n">{n != null ? n : '–'}{u.sets > 1 && <i className="c">{u.sets - (u.out_sets || 0)}/{u.sets}</i>}</span>
         <span className="a">{tileName(u.listing_name, dups)}</span>
         {st !== 'ok' && who && <span className="h">{who}</span>}
       </button>
@@ -118,7 +118,7 @@ export default function KeysBoard({ units = [], rows = [], persons = [], days = 
     <div className={`kl${kiosk ? ' kiosk' : ''}`}>
       <div className="kl-grid">
         <section className="card kl-board" aria-label="Tabuľa kľúčov">
-          <div className="kl-legend"><span><i className="s-today" />dnes zobrať</span><span><i className="s-ok" />na háčiku</span><span><i className="s-part" />časť vonku</span><span><i className="s-out" />vonku</span><span><i className="s-empty" />voľné</span>{!!overdue.length && <span className="kl-od" title={overdue.map((o) => `${shortName(o.listing_name)} · ${o.name} · ${o.hours} h`).join('\n')}>⏰ {plural(overdue.length, 'kľúč', 'kľúče', 'kľúčov')} vonku dlhšie než {overdueHours} h</span>}</div>
+          <div className="kl-legend"><span><i className="s-today" />dnes zobrať</span><span><i className="s-ok" />na háčiku</span><span><i className="s-part" />časť vonku</span><span><i className="s-out" />vonku</span><span><i className="s-empty" />voľné</span>{!!overdue.length && <span className="kl-od" title={overdue.map((o) => `${o.hook_no != null ? o.hook_no + ' ' : ''}${shortName(o.listing_name)} · ${o.name} · ${o.hours} h`).join('\n')}>⏰ {plural(overdue.length, 'kľúč', 'kľúče', 'kľúčov')} vonku dlhšie než {overdueHours} h</span>}</div>
           {filtered ? (
             <div className="kl-row"><h3>Hľadanie <b>{filtered.length}</b></h3><div className="kl-hooks">{filtered.map((u) => <Tile key={u.listing_id} n={u.hook_no} u={u} />)}</div>{!filtered.length && <p className="kl-hint">Nič sa nenašlo.</p>}</div>
           ) : (
@@ -132,7 +132,7 @@ export default function KeysBoard({ units = [], rows = [], persons = [], days = 
         </section>
 
         <div className="card kl-rail" role="complementary">
-          <p className="kl-who-note">Pri každom zobratí a vrátení potvrdíš svoje meno. Pozície kľúčov sa ukážu až po potvrdení.</p>
+          <p className="kl-who-note">Pri každom zobratí a vrátení potvrdíš svoje meno.</p>
           {msg && <div className={`kl-msg ${msg.err ? 'err' : 'ok'}`} role="status">{msg.err || msg.ok}</div>}
 
           {result && (
@@ -162,7 +162,7 @@ export default function KeysBoard({ units = [], rows = [], persons = [], days = 
 
           {info && byId.get(info) && (() => { const u = byId.get(info); const st = tileState(u); return (
             <div className="kl-info" role="note">
-              <div className="kl-info-h"><b>{u.listing_name}</b><button type="button" className="kl-x" onClick={() => setInfo(null)} aria-label="Zavrieť">✕</button></div>
+              <div className="kl-info-h"><b>{u.hook_no != null ? `${u.hook_no} · ` : ''}{u.listing_name}</b><button type="button" className="kl-x" onClick={() => setInfo(null)} aria-label="Zavrieť">✕</button></div>
               {u.address && <div className="kl-info-r">📍 {u.address}</div>}
               {u.detail && <div className="kl-info-r">🏢 {u.detail}</div>}
               {u.note && <div className="kl-info-r kl-info-n">{u.note}</div>}
@@ -177,11 +177,11 @@ export default function KeysBoard({ units = [], rows = [], persons = [], days = 
             <summary>Podľa tašiek <b>{days.map((d) => d.items.length).join(' · ')}</b><span className="kl-chev" aria-hidden="true" /></summary>
             <div className="kl-days">{days.map((d, i) => <button key={d.date} type="button" className={i === day ? 'on' : ''} onClick={() => setDay(i)}>{dayName(d.date, today)} <b>{d.items.length}</b></button>)}</div>
             {list.items.length ? (
-              <ul className="kl-list">{list.items.map((i) => <li key={i.package_id}><button type="button" onClick={() => i.unit && toggle(i.unit)} disabled={!i.unit} aria-pressed={picked.includes(i.listing_id)} className={picked.includes(i.listing_id) ? 'on' : ''}><span className="pos">•</span><span className="nm">{shortName(i.listing_name)}</span><span className={`st s-${i.key}`}>{STATE_LABEL[i.key]}</span></button></li>)}</ul>
+              <ul className="kl-list">{list.items.map((i) => <li key={i.package_id}><button type="button" onClick={() => i.unit && toggle(i.unit)} disabled={!i.unit} aria-pressed={picked.includes(i.listing_id)} className={picked.includes(i.listing_id) ? 'on' : ''}><span className="pos">{i.hook_no != null ? i.hook_no : '–'}</span><span className="nm">{shortName(i.listing_name)}</span><span className={`st s-${i.key}`}>{STATE_LABEL[i.key]}</span></button></li>)}</ul>
             ) : <p className="kl-hint">Na tento deň Práčovňa nemá tašky.</p>}
           </details>
 
-          {!kiosk && !!outNow.length && <details className="kl-today"><summary>Práve vonku <b>{outNow.length}</b><span className="kl-chev" aria-hidden="true" /></summary><ul className="kl-list">{outNow.map((u) => <li key={u.listing_id}><button type="button" onClick={() => toggle(u)} aria-pressed={picked.includes(u.listing_id)} className={picked.includes(u.listing_id) ? 'on' : ''}><span className="pos">•</span><span className="nm">{shortName(u.listing_name)}</span><span className="who">{(u.holders || []).map((h) => `${h.name.split(' ')[0]} ${fmtT(h.at)}`).join(', ')}</span></button></li>)}</ul></details>}
+          {!kiosk && !!outNow.length && <details className="kl-today"><summary>Práve vonku <b>{outNow.length}</b><span className="kl-chev" aria-hidden="true" /></summary><ul className="kl-list">{outNow.map((u) => <li key={u.listing_id}><button type="button" onClick={() => toggle(u)} aria-pressed={picked.includes(u.listing_id)} className={picked.includes(u.listing_id) ? 'on' : ''}><span className="pos">{u.hook_no != null ? u.hook_no : '–'}</span><span className="nm">{shortName(u.listing_name)}</span><span className="who">{(u.holders || []).map((h) => `${h.name.split(' ')[0]} ${fmtT(h.at)}`).join(', ')}</span></button></li>)}</ul></details>}
 
           <nav className="kl-more" aria-label="Ďalšie"><a href="/kluce/historia">História</a><span>·</span><a href="/kluce/sprava">Nastavenia</a></nav>
         </div>
@@ -190,7 +190,7 @@ export default function KeysBoard({ units = [], rows = [], persons = [], days = 
         <div className="kl-gate-bg" onClick={closeGate}>
           <div className="kl-gate" role="dialog" aria-modal="true" aria-labelledby="kl-gate-t" onClick={(e) => e.stopPropagation()}>
             <h2 id="kl-gate-t">{gate.action === 'take' ? 'Kto berie kľúče?' : 'Kto vracia kľúče?'}</h2>
-            <p className="kl-gate-p">Potvrď svoje meno. {gate.action === 'take' ? 'Pozície kľúčov uvidíš až po potvrdení.' : 'Pozície, kam kľúče zavesiť, uvidíš až po potvrdení.'}</p>
+            <p className="kl-gate-p">Potvrď svoje meno, aby bolo jasné, kto kľúče {gate.action === 'take' ? 'berie' : 'vracia'}.</p>
             <div className="kl-gate-sum"><b>{gate.summary}</b>{gate.names && gate.names.length ? <span>{gate.names.slice(0, 6).join(', ')}{gate.names.length > 6 ? ` +${gate.names.length - 6}` : ''}</span> : null}</div>
             <div className="kl-gate-names" role="radiogroup" aria-label="Vyber svoje meno">
               {persons.map((p) => <button type="button" key={p.email || p.name} role="radio" aria-checked={choice === p.name} className={choice === p.name ? 'on' : ''} onClick={() => setChoice(p.name)}>{p.name}</button>)}
