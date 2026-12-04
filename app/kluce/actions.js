@@ -31,12 +31,13 @@ async function move(v, { listing_id, action, sets = 1, p, package_id = null, pac
   const { data: upd, error: e2 } = await v.s.from('key_units').update({ out_sets: r.out_sets, holders: r.holders, updated_by: who(v), updated_at: at }).eq('listing_id', listing_id).eq('out_sets', u.out_sets).select('listing_id')
   if (e2) return { ok: false, error: e2.message }
   if (!upd || !upd.length) { await v.s.from('key_moves').delete().eq('id', m.id); return { ok: false, error: `${u.listing_name}: niekto práve zmenil stav kľúčov, skús znova.` } }
-  return { ok: true, listing_name: u.listing_name, hook_no: u.hook_no, out_sets: r.out_sets, mismatch: !!r.mismatch }
+  return { ok: true, listing_id, listing_name: u.listing_name, hook_no: u.hook_no, out_sets: r.out_sets, mismatch: !!r.mismatch }
 }
 
 /** Zobrať kľúče: osoba + zoznam bytov [{listing_id, sets?, package_id?, package_date?}]. Spracuje všetky, vráti výsledky. */
 export async function takeKeysAction(payload) {
   const v = await viewer(); if (v.error) return { ok: false, error: v.error }
+  if (!payload || payload.confirmed !== true) return { ok: false, error: 'Najprv potvrď svoje meno. Obnov stránku (potiahni nadol) a skús znova.' }
   const p = person(payload && payload.person); if (!p) return { ok: false, error: 'Vyber, kto kľúče berie.' }
   const items = (Array.isArray(payload.items) ? payload.items : []).filter((i) => isListing(i.listing_id)).slice(0, 60)
   if (!items.length) return { ok: false, error: 'Vyber aspoň jeden byt.' }
@@ -45,12 +46,13 @@ export async function takeKeysAction(payload) {
   refresh()
   const failed = results.filter((r) => !r.ok)
   if (failed.length) console.error('kluce take failed', failed.map((r) => r.error))
-  return { ok: failed.length < results.length, done: results.filter((r) => r.ok).length, failed: failed.map((r) => r.error) }
+  return { ok: failed.length < results.length, done: results.filter((r) => r.ok).length, failed: failed.map((r) => r.error), moved: results.filter((r) => r.ok).map((r) => ({ listing_id: r.listing_id, listing_name: r.listing_name, hook_no: r.hook_no })) }
 }
 
 /** Vrátiť kľúče: osoba + byty [{listing_id, sets?}]. */
 export async function returnKeysAction(payload) {
   const v = await viewer(); if (v.error) return { ok: false, error: v.error }
+  if (!payload || payload.confirmed !== true) return { ok: false, error: 'Najprv potvrď svoje meno. Obnov stránku (potiahni nadol) a skús znova.' }
   const p = person(payload && payload.person); if (!p) return { ok: false, error: 'Vyber, kto kľúče vracia.' }
   const items = (Array.isArray(payload.items) ? payload.items : []).filter((i) => isListing(i.listing_id)).slice(0, 60)
   if (!items.length) return { ok: false, error: 'Vyber aspoň jeden byt.' }
@@ -59,7 +61,7 @@ export async function returnKeysAction(payload) {
   refresh()
   const failed = results.filter((r) => !r.ok)
   if (failed.length) console.error('kluce return failed', failed.map((r) => r.error))
-  return { ok: failed.length < results.length, done: results.filter((r) => r.ok).length, failed: failed.map((r) => r.error), mismatch: results.some((r) => r.ok && r.mismatch) }
+  return { ok: failed.length < results.length, done: results.filter((r) => r.ok).length, failed: failed.map((r) => r.error), moved: results.filter((r) => r.ok).map((r) => ({ listing_id: r.listing_id, listing_name: r.listing_name, hook_no: r.hook_no })), mismatch: results.some((r) => r.ok && r.mismatch) }
 }
 
 /** Správa: pozícia a počet sád bytu (admin a prevádzka). */
