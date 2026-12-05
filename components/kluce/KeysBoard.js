@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
-import { board, tileState, matches, owedBy, dupHeads, tileName } from '@/lib/keys-core'
+import { board, tileState, matches, owedBy, dupHeads, tileName, courierName, shortWho } from '@/lib/keys-core'
 import { takeKeysAction, returnKeysAction } from '@/app/kluce/actions'
 
 const STATE_LABEL = { ok: 'na háčiku', part: 'časť vonku', out: 'vonku', none: 'bez sád', unknown: 'nie je v evidencii' }
@@ -18,7 +18,7 @@ const plural = (n, a, b, c) => `${n} ${n === 1 ? a : n < 5 ? b : c}`
  * Meno sa potvrdzuje v okne pri každom zobratí a vrátení (nič sa nepredvyberá, nič sa nepamätá). Pozície kľúčov sú na tabuli stále viditeľné a po zápise sa zopakujú v paneli s výsledkom. Výber ťuknutím na dlaždice s lištou Zobrať/Vrátiť,
  * zbalený zoznam podľa tašiek. Hlásenia sa ukazujú priamo v lište, nie hore nad tabuľou.
  */
-export default function KeysBoard({ units = [], rows = [], persons = [], days = [], today, overdue = [], overdueHours = 24, kiosk = false }) {
+export default function KeysBoard({ units = [], rows = [], persons = [], couriers = [], days = [], today, overdue = [], overdueHours = 24, kiosk = false }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [q, setQ] = useState('')
@@ -27,11 +27,12 @@ export default function KeysBoard({ units = [], rows = [], persons = [], days = 
   const [msg, setMsg] = useState(null)
   const [day, setDay] = useState(0)
   const [gate, setGate] = useState(null)            // { action, items?, itemsFor?, names[] } – okno „Potvrď meno“
-  const [choice, setChoice] = useState('')          // meno vybrané v okne (vždy prázdne pri otvorení, nič sa nepredvyberá)
+  const [choice, setChoice] = useState(null)        // { kind: 'staff'|'courier'|'new', name? } – vybrané v okne (vždy prázdne pri otvorení, nič sa nepredvyberá)
+  const [cName, setCName] = useState(''), [cOrg, setCOrg] = useState('')   // nový kuriér: meno a firma/služba
   const [result, setResult] = useState(null)        // { kind, who, rows[], failed[], mismatch } – pozície sa ukážu až po potvrdení a zápise
 
-  const closeGate = () => { setGate(null); setChoice('') }
-  const ask = (action, spec) => { if (busy) return; setChoice(''); setGate({ action, ...spec }) }
+  const closeGate = () => { setGate(null); setChoice(null); setCName(''); setCOrg('') }
+  const ask = (action, spec) => { if (busy) return; setChoice(null); setCName(''); setCOrg(''); setGate({ action, ...spec }) }
 
   // kiosk: obnova každých 45 s, keď nie je rozrobený výber ani okno s menom; obrazovka nezhasína
   useEffect(() => {
@@ -51,9 +52,9 @@ export default function KeysBoard({ units = [], rows = [], persons = [], days = 
   // okno s menom: Esc ho zavrie, na kiosku sa po 90 s nečinnosti samo zatvorí (aby nezostalo otvorené pre ďalšieho)
   useEffect(() => {
     if (!gate) return
-    const onKey = (e) => { if (e.key === 'Escape') { setGate(null); setChoice('') } }
+    const onKey = (e) => { if (e.key === 'Escape') { setGate(null); setChoice(null) } }
     document.addEventListener('keydown', onKey)
-    const t = kiosk ? setTimeout(() => { setGate(null); setChoice('') }, 90000) : null
+    const t = kiosk ? setTimeout(() => { setGate(null); setChoice(null) }, 90000) : null
     return () => { document.removeEventListener('keydown', onKey); if (t) clearTimeout(t) }
   }, [gate, kiosk])
   // pozície, ktoré sa ukázali po zápise, sa po minúte zase skryjú
@@ -76,11 +77,13 @@ export default function KeysBoard({ units = [], rows = [], persons = [], days = 
   const nameList = (us) => { const n = us.map((u) => shortName(u.listing_name)); return n.slice(0, 6).join(', ') + (n.length > 6 ? ` +${n.length - 6}` : '') }
 
   /** Potvrdenie mena: zápis sa spraví až po výslovnom potvrdení vybraného mena. Pozície kľúčov sa ukážu až potom, v paneli s výsledkom. */
+  const cFull = courierName(cName, cOrg)
+  const resolved = !choice ? null : choice.kind === 'staff' ? persons.find((x) => x.name === choice.name) || null : choice.kind === 'courier' ? { name: choice.name, email: null, courier: true } : cFull ? { name: cFull, email: null, courier: true } : null
   async function confirm() {
-    const g = gate; if (!g || !choice || busy) return
-    const p = persons.find((x) => x.name === choice); if (!p) { setMsg({ err: 'Vyber svoje meno zo zoznamu.' }); return }
+    const g = gate; if (!g || !resolved || busy) return
+    const p = resolved
     const items = g.items || (g.itemsFor ? g.itemsFor(p) : [])
-    const first = p.name.split(' ')[0]
+    const first = shortWho(p.name)
     if (!items.length) { closeGate(); setMsg({ err: g.action === 'take' ? 'Nie je čo zobrať.' : `${first} nemá vonku žiadne kľúče.` }); return }
     setBusy(true)
     try {
@@ -102,7 +105,7 @@ export default function KeysBoard({ units = [], rows = [], persons = [], days = 
   const Tile = ({ n, u }) => {
     if (!u) return <div className="kl-hook s-empty" aria-label={`Pozícia ${n}, voľná`}><span className="n">{n}</span></div>
     const st = tileState(u), td = todayIds.has(u.listing_id), pk = picked.includes(u.listing_id)
-    const who = (u.holders || []).map((h) => h.name.split(' ')[0]).join(', ')
+    const who = (u.holders || []).map((h) => shortWho(h.name)).join(', ')
     return (
       <button type="button" className={`kl-hook s-${st}${td ? ' s-today' : ''}${pk ? ' picked' : ''}`} onClick={() => toggle(u)} aria-pressed={pk}
         aria-label={`${n != null ? 'Pozícia ' + n + ', ' : ''}${u.listing_name}, ${td ? 'dnes zobrať' : STATE_LABEL[st]}${who ? ', má ' + who : ''}`}
@@ -181,7 +184,7 @@ export default function KeysBoard({ units = [], rows = [], persons = [], days = 
             ) : <p className="kl-hint">Na tento deň Práčovňa nemá tašky.</p>}
           </details>
 
-          {!kiosk && !!outNow.length && <details className="kl-today"><summary>Práve vonku <b>{outNow.length}</b><span className="kl-chev" aria-hidden="true" /></summary><ul className="kl-list">{outNow.map((u) => <li key={u.listing_id}><button type="button" onClick={() => toggle(u)} aria-pressed={picked.includes(u.listing_id)} className={picked.includes(u.listing_id) ? 'on' : ''}><span className="pos">{u.hook_no != null ? u.hook_no : '–'}</span><span className="nm">{shortName(u.listing_name)}</span><span className="who">{(u.holders || []).map((h) => `${h.name.split(' ')[0]} ${fmtT(h.at)}`).join(', ')}</span></button></li>)}</ul></details>}
+          {!kiosk && !!outNow.length && <details className="kl-today"><summary>Práve vonku <b>{outNow.length}</b><span className="kl-chev" aria-hidden="true" /></summary><ul className="kl-list">{outNow.map((u) => <li key={u.listing_id}><button type="button" onClick={() => toggle(u)} aria-pressed={picked.includes(u.listing_id)} className={picked.includes(u.listing_id) ? 'on' : ''}><span className="pos">{u.hook_no != null ? u.hook_no : '–'}</span><span className="nm">{shortName(u.listing_name)}</span><span className="who">{(u.holders || []).map((h) => `${shortWho(h.name)} ${fmtT(h.at)}`).join(', ')}</span></button></li>)}</ul></details>}
 
           <nav className="kl-more" aria-label="Ďalšie"><a href="/kluce/historia">História</a><span>·</span><a href="/kluce/sprava">Nastavenia</a></nav>
         </div>
@@ -192,13 +195,28 @@ export default function KeysBoard({ units = [], rows = [], persons = [], days = 
             <h2 id="kl-gate-t">{gate.action === 'take' ? 'Kto berie kľúče?' : 'Kto vracia kľúče?'}</h2>
             <p className="kl-gate-p">Potvrď svoje meno, aby bolo jasné, kto kľúče {gate.action === 'take' ? 'berie' : 'vracia'}.</p>
             <div className="kl-gate-sum"><b>{gate.summary}</b>{gate.names && gate.names.length ? <span>{gate.names.slice(0, 6).join(', ')}{gate.names.length > 6 ? ` +${gate.names.length - 6}` : ''}</span> : null}</div>
-            <div className="kl-gate-names" role="radiogroup" aria-label="Vyber svoje meno">
-              {persons.map((p) => <button type="button" key={p.email || p.name} role="radio" aria-checked={choice === p.name} className={choice === p.name ? 'on' : ''} onClick={() => setChoice(p.name)}>{p.name}</button>)}
+            {[['team', 'Tím'], ['cleaning', 'Upratovanie'], ['maintenance', 'Údržba']].map(([g, label]) => { const list = persons.filter((p) => (p.group || 'team') === g); return list.length ? (
+              <div key={g} className="kl-gate-grp"><h3>{label}</h3>
+                <div className="kl-gate-names" role="radiogroup" aria-label={label}>
+                  {list.map((p) => <button type="button" key={p.email || p.name} role="radio" aria-checked={choice?.kind === 'staff' && choice.name === p.name} className={choice?.kind === 'staff' && choice.name === p.name ? 'on' : ''} onClick={() => setChoice({ kind: 'staff', name: p.name })}>{p.name}</button>)}
+                </div>
+              </div>) : null })}
+            <div className="kl-gate-grp"><h3>Kuriér (externý)</h3>
+              <div className="kl-gate-names" role="radiogroup" aria-label="Kuriér">
+                {couriers.map((n) => <button type="button" key={n} role="radio" aria-checked={choice?.kind === 'courier' && choice.name === n} className={`courier${choice?.kind === 'courier' && choice.name === n ? ' on' : ''}`} onClick={() => setChoice({ kind: 'courier', name: n })}>{n.replace(/^Kuriér\s+/, '')}</button>)}
+                <button type="button" role="radio" aria-checked={choice?.kind === 'new'} className={`courier new${choice?.kind === 'new' ? ' on' : ''}`} onClick={() => setChoice({ kind: 'new' })}>＋ Iný kuriér</button>
+              </div>
+              {choice?.kind === 'new' && (
+                <div className="kl-gate-courier">
+                  <label>Meno kuriéra<input value={cName} onChange={(e) => setCName(e.target.value)} placeholder="napr. Ján Novák" maxLength={40} autoComplete="off" autoFocus /></label>
+                  <label>Firma alebo služba (nepovinné)<input value={cOrg} onChange={(e) => setCOrg(e.target.value)} placeholder="napr. Wolt, Bolt, vlastný kuriér" maxLength={24} autoComplete="off" /></label>
+                </div>
+              )}
             </div>
             {!persons.length && <p className="kl-hint">Zoznam mien je prázdny. Admin ho doplní v Nastaveniach.</p>}
             <div className="kl-gate-acts">
               <button type="button" className="kl-btn sm" onClick={closeGate}>Zrušiť</button>
-              <button type="button" className={`kl-btn ${gate.action === 'take' ? 'take' : 'back'}`} onClick={confirm} disabled={!choice || busy}>{busy ? 'Zapisujem…' : choice ? `Potvrdzujem: som ${choice}` : 'Najprv vyber svoje meno'}</button>
+              <button type="button" className={`kl-btn ${gate.action === 'take' ? 'take' : 'back'}`} onClick={confirm} disabled={!resolved || busy}>{busy ? 'Zapisujem…' : resolved ? `Potvrdzujem: som ${resolved.courier ? resolved.name : resolved.name}` : choice?.kind === 'new' ? 'Napíš meno kuriéra' : 'Najprv vyber svoje meno'}</button>
             </div>
           </div>
         </div>,

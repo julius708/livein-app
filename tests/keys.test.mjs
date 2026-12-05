@@ -68,3 +68,22 @@ test('názov na dlaždici: krátky, ale jednoznačný', () => {
   assert.equal(tileName('Skypark, Luxury I', d), 'Skypark · Luxury I')
   assert.equal(tileName('Skypark Luxe I', d), 'Skypark Luxe I')
 })
+
+test('kuriér: meno z mena a firmy, krátke meno sa ukáže celé; ďalší ľudia z upratovania a údržby bez duplicít', async () => {
+  const { courierName, isCourier, shortWho, extraPersons } = await import('../lib/keys-core.js')
+  assert.equal(courierName('  Ján   Novák ', 'Wolt'), 'Kuriér Ján Novák (Wolt)')
+  assert.equal(courierName('J'), null)
+  assert.equal(isCourier('Kuriér Ján'), true); assert.equal(isCourier('Roman'), false)
+  assert.equal(shortWho('Kuriér Ján Novák (Wolt)'), 'K: Ján Novák (Wolt)'); assert.equal(shortWho('Roman Janosik'), 'Roman')
+  const fixed = [{ name: 'Roman' }, { name: 'Artur' }, { name: 'Miška1' }]
+  const users = [
+    { name: 'Roman Janosik', email: 'R@x.sk', roles: ['cleaning', 'customer_service', 'operations'] },   // už je v zozname (Roman)
+    { name: 'Elena Sizova', email: 'e@x.sk', roles: ['cleaning'] },
+    { name: 'Pavol Kovalicek', email: 'p@x.sk', roles: ['operations'] },                                  // údržba
+    { name: 'Michaela Uhríková', email: 'm@x.sk', roles: ['customer_service', 'marketing', 'operations'] }, // kancelária: nie
+    { name: 'Crm Bot', email: 'b@x.sk', roles: ['bot', 'cleaning'] },
+  ]
+  const out = extraPersons(fixed, users, [{ name: 'Elena Sizova', email: 'e@x.sk' }, { name: 'Olga Tkachenko', email: 'o@x.sk' }])
+  assert.deepEqual(out.map((p) => [p.name, p.group]), [['Elena Sizova', 'cleaning'], ['Olga Tkachenko', 'cleaning'], ['Pavol Kovalicek', 'maintenance']])
+  assert.equal(out[0].email, 'e@x.sk')
+})
