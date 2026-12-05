@@ -1,7 +1,7 @@
 'use server'
 import { revalidatePath } from 'next/cache'
 import { getViewer } from '@/lib/auth'
-import { canKeys, applyTake, applyReturn, normalizeRows } from '@/lib/keys-core'
+import { canKeys, applyTake, applyReturn, normalizeRows, isCourier } from '@/lib/keys-core'
 import { UNIT_COLS, syncKeyUnits, normalizePersons } from '@/lib/keys-server'
 
 async function viewer() {
@@ -12,7 +12,12 @@ async function viewer() {
 }
 const who = (v) => v.user.email.toLowerCase()
 const isListing = (x) => /^[0-9a-f]{24}$/i.test(String(x || '')) || /^manual-[a-z0-9-]{1,60}$/.test(String(x || ''))
-const person = (p) => { const name = String((p && p.name) || '').trim().slice(0, 80); return name ? { name, email: p.email ? String(p.email).toLowerCase().slice(0, 120) : null } : null }
+const person = (p) => {
+  const name = String((p && p.name) || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 80)
+  if (!name) return null
+  if (p.courier) return isCourier(name) && name.length >= 9 ? { name, email: null, courier: true } : null   // kuriér musí mať meno („Kuriér Ján“)
+  return { name, email: p.email ? String(p.email).toLowerCase().slice(0, 120) : null }
+}
 const src = (p) => (p && p.kiosk ? 'kiosk' : 'app')
 const ymd = (x) => (/^\d{4}-\d{2}-\d{2}$/.test(String(x || '')) ? x : null)
 const refresh = () => { revalidatePath('/kluce'); revalidatePath('/kluce/kiosk'); revalidatePath('/kluce/historia'); revalidatePath('/kluce/sprava') }
@@ -25,7 +30,7 @@ async function move(v, { listing_id, action, sets = 1, p, package_id = null, pac
   const at = new Date().toISOString()
   const r = action === 'take' ? applyTake(u, p, sets, at) : applyReturn(u, p, sets)
   if (r.error) return { ok: false, error: `${u.listing_name}: ${r.error}` }
-  const { data: m, error: e1 } = await v.s.from('key_moves').insert({ listing_id, listing_name: u.listing_name, hook_no: u.hook_no, action, sets: action === 'take' ? sets : r.returned, person_name: p.name, person_email: p.email, package_id, package_date, source, note: note || (r.mismatch ? 'vrátené bez záznamu o zobratí touto osobou' : null), created_by: who(v) }).select('id').single()
+  const { data: m, error: e1 } = await v.s.from('key_moves').insert({ listing_id, listing_name: u.listing_name, hook_no: u.hook_no, action, sets: action === 'take' ? sets : r.returned, person_name: p.name, person_email: p.email, package_id, package_date, source, note: note || [p.courier ? 'kuriér' : null, r.mismatch ? 'vrátené bez záznamu o zobratí touto osobou' : null].filter(Boolean).join(' · ') || null, created_by: who(v) }).select('id').single()
   if (e1) return { ok: false, error: e1.message }
   if (action === 'take') r.holders[r.holders.length - 1].move_id = m.id
   const { data: upd, error: e2 } = await v.s.from('key_units').update({ out_sets: r.out_sets, holders: r.holders, updated_by: who(v), updated_at: at }).eq('listing_id', listing_id).eq('out_sets', u.out_sets).select('listing_id')
